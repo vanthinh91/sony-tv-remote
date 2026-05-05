@@ -18,12 +18,18 @@
   </style>
 </head>
 <body>
-  <h1>Sony TV Remote</h1>
+  <h1 id="title">Sony TV Remote</h1>
+  <div class="card">
+    <div class="row">
+      <button onclick="setLanguage('vi')">🇻🇳 Tiếng Việt</button>
+      <button onclick="setLanguage('en')">🇬🇧 English</button>
+    </div>
+  </div>
 
   <div class="card">
     <div class="row">
-      <input id="ip" placeholder="TV IP (vd: 192.168.1.66)" />
-      <input id="psk" placeholder="Auth PSK" />
+      <input id="ip" placeholder="TV IP (vd: 192.168.1.66)" value="192.168.1.66" />
+      <input id="psk" placeholder="Auth PSK" value="1234" />
     </div>
   </div>
 
@@ -38,6 +44,15 @@
   </div>
 
   <div class="card">
+    <h3>Âm thanh & Apps</h3>
+    <div class="row">
+      <button onclick="volume('+1')">Vol +</button>
+      <button onclick="volume('-1')">Vol -</button>
+      <button onclick="mute()">Mute</button>
+      <button onclick="openNetflix()">Netflix</button>
+      <button onclick="hdmi()">HDMI</button>
+    </div>
+
     <h3>Điều hướng</h3>
     <div class="grid">
       <div></div>
@@ -79,6 +94,25 @@
   </div>
 
   <script>
+    const i18n = {
+      vi: { title: 'Điều khiển Sony TV' },
+      en: { title: 'Sony TV Remote' }
+    };
+
+    function setLanguage(lang) {
+      localStorage.setItem('tv_lang', lang);
+      applyLanguage(lang);
+    }
+
+    function applyLanguage(lang) {
+      document.getElementById('title').textContent = i18n[lang].title;
+    }
+
+    window.addEventListener('load', () => {
+      const lang = localStorage.getItem('tv_lang') || 'vi';
+      applyLanguage(lang);
+    });
+
     const IRCC = {
       UP: 'AAAAAQAAAAEAAAB0Aw==',
       DOWN: 'AAAAAQAAAAEAAAB1Aw==',
@@ -100,6 +134,22 @@
       NUM_8: 'AAAAAQAAAAEAAAAHAw==',
       NUM_9: 'AAAAAQAAAAEAAAAIAw=='
     };
+
+    function loadConfig() {
+      const savedIp = localStorage.getItem('tv_ip');
+      const savedPsk = localStorage.getItem('tv_psk');
+      if (savedIp) document.getElementById('ip').value = savedIp;
+      if (savedPsk) document.getElementById('psk').value = savedPsk;
+    }
+
+    function saveConfig() {
+      localStorage.setItem('tv_ip', document.getElementById('ip').value.trim());
+      localStorage.setItem('tv_psk', document.getElementById('psk').value.trim());
+    }
+
+    document.getElementById('ip').addEventListener('input', saveConfig);
+    document.getElementById('psk').addEventListener('input', saveConfig);
+    window.addEventListener('load', loadConfig);
 
     const log = (msg) => document.getElementById('log').textContent = msg;
     const ip = () => document.getElementById('ip').value.trim();
@@ -147,6 +197,37 @@
         body: xml
       });
       log(await res.text() || 'OK');
+    }
+
+    async function volume(step) {
+      await sonyApi('/sony/audio', {
+        method: 'setAudioVolume',
+        params: [{ target: 'speaker', volume: step }],
+        id: 1,
+        version: '1.0'
+      });
+    }
+
+    async function mute() {
+      await sonyApi('/sony/audio', {
+        method: 'setAudioMute',
+        params: [{ status: true }],
+        id: 1,
+        version: '1.0'
+      });
+    }
+
+    async function hdmi() {
+      await ircc('AAAAAgAAABoAAABaAw==');
+    }
+
+    async function openNetflix() {
+      await sonyApi('/sony/appControl', {
+        method: 'setActiveApp',
+        params: [{ uri: 'com.netflix.ninja' }],
+        id: 1,
+        version: '1.0'
+      });
     }
 
     async function openYoutube() {
