@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sony TV Remote</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: auto; padding: 20px; background: #f7f7f7; }
+    h1 { text-align: center; }
+    .card { background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    input { padding: 10px; flex: 1; min-width: 180px; }
+    button { padding: 12px 16px; cursor: pointer; border: none; border-radius: 8px; background: #111; color: white; }
+    button:hover { opacity: 0.9; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    textarea { width: 100%; height: 80px; }
+    #log { white-space: pre-wrap; font-size: 13px; background: #111; color: #0f0; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Sony TV Remote</h1>
+
+  <div class="card">
+    <div class="row">
+      <input id="ip" placeholder="TV IP (vd: 192.168.1.66)" />
+      <input id="psk" placeholder="Auth PSK" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Nguồn</h3>
+    <div class="row">
+      <button onclick="power(true)">Bật</button>
+      <button onclick="power(false)">Tắt</button>
+      <button onclick="openYoutube()">YouTube</button>
+      <button onclick="openSettings()">Settings</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Điều hướng</h3>
+    <div class="grid">
+      <div></div>
+      <button onclick="ircc(IRCC.UP)">↑</button>
+      <div></div>
+
+      <button onclick="ircc(IRCC.LEFT)">←</button>
+      <button onclick="ircc(IRCC.CONFIRM)">OK</button>
+      <button onclick="ircc(IRCC.RIGHT)">→</button>
+
+      <div></div>
+      <button onclick="ircc(IRCC.DOWN)">↓</button>
+      <div></div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <button onclick="ircc(IRCC.HOME)">Home</button>
+      <button onclick="ircc(IRCC.BACK)">Back</button>
+      <button onclick="ircc(IRCC.OPTIONS)">Options</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Số</h3>
+    <div class="grid" id="numPad"></div>
+  </div>
+
+  <div class="card">
+    <h3>Nhập chữ</h3>
+    <textarea id="textInput" placeholder="Nhập nội dung..."></textarea>
+    <div class="row">
+      <button onclick="sendText()">Gửi text</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Log</h3>
+    <div id="log">Ready...</div>
+  </div>
+
+  <script>
+    const IRCC = {
+      UP: 'AAAAAQAAAAEAAAB0Aw==',
+      DOWN: 'AAAAAQAAAAEAAAB1Aw==',
+      LEFT: 'AAAAAQAAAAEAAAA0Aw==',
+      RIGHT: 'AAAAAQAAAAEAAAAzAw==',
+      CONFIRM: 'AAAAAQAAAAEAAABlAw==',
+      HOME: 'AAAAAQAAAAEAAABgAw==',
+      BACK: 'AAAAAgAAAJcAAAAjAw==',
+      OPTIONS: 'AAAAAgAAAJcAAAA2Aw==',
+      SETTINGS: 'AAAAAQAAAAEAAABrAw==',
+      NUM_0: 'AAAAAQAAAAEAAAAJAw==',
+      NUM_1: 'AAAAAQAAAAEAAAAAAw==',
+      NUM_2: 'AAAAAQAAAAEAAAABAw==',
+      NUM_3: 'AAAAAQAAAAEAAAACAw==',
+      NUM_4: 'AAAAAQAAAAEAAAADAw==',
+      NUM_5: 'AAAAAQAAAAEAAAAEAw==',
+      NUM_6: 'AAAAAQAAAAEAAAAFAw==',
+      NUM_7: 'AAAAAQAAAAEAAAAGAw==',
+      NUM_8: 'AAAAAQAAAAEAAAAHAw==',
+      NUM_9: 'AAAAAQAAAAEAAAAIAw=='
+    };
+
+    const log = (msg) => document.getElementById('log').textContent = msg;
+    const ip = () => document.getElementById('ip').value.trim();
+    const psk = () => document.getElementById('psk').value.trim();
+
+    async function sonyApi(path, payload) {
+      const res = await fetch(`http://${ip()}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Auth-PSK': psk()
+        },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      log(text || 'OK');
+    }
+
+    async function power(status) {
+      await sonyApi('/sony/system', {
+        method: 'setPowerStatus',
+        params: [{ status }],
+        id: 1,
+        version: '1.0'
+      });
+    }
+
+    async function ircc(code) {
+      const xml = `<?xml version="1.0"?>
+      <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+        <s:Body>
+          <u:X_SendIRCC xmlns:u="urn:schemas-sony-com:service:IRCC:1">
+            <IRCCCode>${code}</IRCCCode>
+          </u:X_SendIRCC>
+        </s:Body>
+      </s:Envelope>`;
+
+      const res = await fetch(`http://${ip()}/sony/IRCC`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/xml',
+          'SOAPACTION': '"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC"',
+          'X-Auth-PSK': psk()
+        },
+        body: xml
+      });
+      log(await res.text() || 'OK');
+    }
+
+    async function openYoutube() {
+      await sonyApi('/sony/appControl', {
+        method: 'setActiveApp',
+        params: [{ uri: 'com.google.android.youtube.tv' }],
+        id: 1,
+        version: '1.0'
+      });
+    }
+
+    function openSettings() {
+      ircc(IRCC.SETTINGS);
+    }
+
+    async function sendText() {
+      const text = document.getElementById('textInput').value;
+      await sonyApi('/sony/appControl', {
+        method: 'setTextForm',
+        params: [{ text }],
+        id: 1,
+        version: '1.0'
+      });
+    }
+
+    const numPad = document.getElementById('numPad');
+    for (let i = 1; i <= 9; i++) {
+      const btn = document.createElement('button');
+      btn.textContent = i;
+      btn.onclick = () => ircc(IRCC[`NUM_${i}`]);
+      numPad.appendChild(btn);
+    }
+    const zero = document.createElement('button');
+    zero.textContent = '0';
+    zero.onclick = () => ircc(IRCC.NUM_0);
+    numPad.appendChild(zero);
+  </script>
+</body>
+</html>
